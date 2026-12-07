@@ -7,13 +7,9 @@ import (
 	"sync"
 )
 
-const (
-	decoratorPrefix = "decorated: "
-)
+const decoratorPrefix = "decorated: "
 
-var (
-	errCannotDecorate = errors.New("string can't be decorated")
-)
+var errCannotDecorate = errors.New("string can't be decorated")
 
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	for ctx.Err() == nil {
