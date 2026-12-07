@@ -25,14 +25,14 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	c := conveyer.New(bufferSize)
+	conv := conveyer.New(bufferSize)
 
-	c.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
-	c.RegisterSeparator(handlers.SeparatorFunc, "decorated", []string{"out1", "out2"})
-	c.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"out1", "out2"}, "final")
+	conv.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
+	conv.RegisterSeparator(handlers.SeparatorFunc, "decorated", []string{"out1", "out2"})
+	conv.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"out1", "out2"}, "final")
 
 	done := make(chan error, 1)
-	go func() { done <- c.Run(ctx) }()
+	go func() { done <- conv.Run(ctx) }()
 
 	messages := []string{
 		"Hello world!",
@@ -42,8 +42,9 @@ func run() error {
 	}
 
 	for _, msg := range messages {
-		if err := c.Send("input", msg); err != nil {
+		if err := conv.Send("input", msg); err != nil {
 			cancel()
+
 			return fmt.Errorf("send: %w", err)
 		}
 	}
@@ -53,14 +54,16 @@ func run() error {
 	cancel()
 
 	for {
-		v, err := c.Recv("final")
+		result, err := conv.Recv("final")
 		if err != nil {
 			return fmt.Errorf("recv: %w", err)
 		}
-		if v == "undefined" {
+
+		if result == "undefined" {
 			break
 		}
-		fmt.Println(v)
+
+		log.Println(result)
 	}
 
 	if err := <-done; err != nil {
