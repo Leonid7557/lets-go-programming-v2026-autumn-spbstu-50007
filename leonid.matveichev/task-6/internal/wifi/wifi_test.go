@@ -20,17 +20,19 @@ type rowTestWifi struct {
 	errExpected error
 }
 
-var testTableWifi = []rowTestWifi{
-	{addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"}},
-	{errExpected: errInterfacesExpected},
-	{addrs: []string{}},
-}
-
 func TestGetAddresses(t *testing.T) {
+	t.Parallel()
+
+	cases := []rowTestWifi{
+		{addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"}},
+		{errExpected: errInterfacesExpected},
+		{addrs: []string{}},
+	}
+
 	mockWifi := NewWiFiHandle(t)
 	wifiService := wifi.New(mockWifi)
 
-	for index, row := range testTableWifi {
+	for index, row := range cases {
 		mockWifi.On("Interfaces").Unset()
 		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
 
@@ -49,6 +51,8 @@ func TestGetAddresses(t *testing.T) {
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	mockWifi := NewWiFiHandle(t)
 	wifiService := wifi.New(mockWifi)
 
@@ -72,6 +76,8 @@ func TestGetNames(t *testing.T) {
 }
 
 func TestGetNamesEmpty(t *testing.T) {
+	t.Parallel()
+
 	mockWifi := NewWiFiHandle(t)
 	wifiService := wifi.New(mockWifi)
 
@@ -84,6 +90,8 @@ func TestGetNamesEmpty(t *testing.T) {
 }
 
 func TestGetNamesError(t *testing.T) {
+	t.Parallel()
+
 	mockWifi := NewWiFiHandle(t)
 	wifiService := wifi.New(mockWifi)
 
