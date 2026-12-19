@@ -26,37 +26,49 @@ type successCase struct {
 	errExpected error
 }
 
-var successCases = []successCase{
-	{names: []string{"Ivan", "Gena228"}},
-	{names: nil, errExpected: errQueryExpected},
-}
-
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	checkSuccessCases(t, queryNames, db.DBService.GetNames)
 }
 
 func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
 	checkSuccessCases(t, queryUniqueNames, db.DBService.GetUniqueNames)
 }
 
 func TestGetNamesScanError(t *testing.T) {
+	t.Parallel()
+
 	checkScanError(t, queryNames, db.DBService.GetNames)
 }
 
 func TestGetUniqueNamesScanError(t *testing.T) {
+	t.Parallel()
+
 	checkScanError(t, queryUniqueNames, db.DBService.GetUniqueNames)
 }
 
 func TestGetNamesRowsError(t *testing.T) {
+	t.Parallel()
+
 	checkRowsError(t, queryNames, db.DBService.GetNames)
 }
 
 func TestGetUniqueNamesRowsError(t *testing.T) {
+	t.Parallel()
+
 	checkRowsError(t, queryUniqueNames, db.DBService.GetUniqueNames)
 }
 
 func checkSuccessCases(t *testing.T, query string, method dbMethod) {
 	t.Helper()
+
+	cases := []successCase{
+		{names: []string{"Ivan", "Gena228"}},
+		{names: nil, errExpected: errQueryExpected},
+	}
 
 	mockDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
@@ -65,7 +77,7 @@ func checkSuccessCases(t *testing.T, query string, method dbMethod) {
 
 	service := db.New(mockDB)
 
-	for index, testCase := range successCases {
+	for index, testCase := range cases {
 		mock.ExpectQuery(query).
 			WillReturnRows(buildRows(testCase.names)).
 			WillReturnError(testCase.errExpected)
