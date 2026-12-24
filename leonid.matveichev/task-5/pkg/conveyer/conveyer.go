@@ -113,6 +113,7 @@ func (c *Conveyer) RegisterSeparator(
 
 func (c *Conveyer) Run(ctx context.Context) error {
 	c.mu.Lock()
+
 	if c.started {
 		c.mu.Unlock()
 
@@ -120,9 +121,11 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	}
 
 	c.started = true
+
 	c.mu.Unlock()
 
 	var waitGroup sync.WaitGroup
+
 	errorChannel := make(chan error, 1)
 
 	for _, handler := range c.handlers {
@@ -143,10 +146,13 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	waitGroup.Wait()
 
 	c.mu.Lock()
+
 	for _, channel := range c.channels {
 		close(channel)
 	}
+
 	close(c.stopped)
+
 	c.mu.Unlock()
 
 	select {
