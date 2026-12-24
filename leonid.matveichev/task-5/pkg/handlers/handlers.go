@@ -7,32 +7,36 @@ import (
 	"sync"
 )
 
-const prefix = "decorated: "
+const decoratorPrefix = "decorated: "
 
-var errDecoratorFailed = errors.New("string can't be decorated")
+var errCannotDecorate = errors.New("string can't be decorated")
 
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
-		case value, ok := <-input:
-			if !ok {
+		case value, open := <-input:
+			if !open {
 				return nil
 			}
 
 			if strings.Contains(value, "no decorator") {
-				return errDecoratorFailed
+				return errCannotDecorate
 			}
 
-			if !strings.HasPrefix(value, prefix) {
-				value = prefix + value
-			}
-
-			select {
-			case <-ctx.Done():
-				return nil
-			case output <- value:
+			if strings.HasPrefix(value, decoratorPrefix) {
+				select {
+				case <-ctx.Done():
+					return nil
+				case output <- value:
+				}
+			} else {
+				select {
+				case <-ctx.Done():
+					return nil
+				case output <- decoratorPrefix + value:
+				}
 			}
 		}
 	}
@@ -43,45 +47,50 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 		return nil
 	}
 
-	idx := 0
+	currentIndex := 0
+	outputCount := len(outputs)
 
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
-		case value, ok := <-input:
-			if !ok {
+		case value, open := <-input:
+			if !open {
 				return nil
 			}
 
 			select {
 			case <-ctx.Done():
 				return nil
-			case outputs[idx] <- value:
-				idx = (idx + 1) % len(outputs)
+			case outputs[currentIndex] <- value:
+				currentIndex++
+				if currentIndex >= outputCount {
+					currentIndex = 0
+				}
 			}
 		}
 	}
 }
 
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 
-	for _, ch := range inputs {
-		if ch == nil {
+	for _, channel := range inputs {
+		if channel == nil {
 			continue
 		}
 
-		wg.Add(1)
-		go func(input <-chan string) {
-			defer wg.Done()
+		waitGroup.Add(1)
+
+		go func(inputChannel <-chan string) {
+			defer waitGroup.Done()
 
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case value, ok := <-input:
-					if !ok {
+				case value, open := <-inputChannel:
+					if !open {
 						return
 					}
 
@@ -96,9 +105,10 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 					}
 				}
 			}
-		}(ch)
+		}(channel)
 	}
 
-	wg.Wait()
+	waitGroup.Wait()
+
 	return nil
 }
