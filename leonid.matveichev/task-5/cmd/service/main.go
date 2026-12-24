@@ -10,64 +10,61 @@ import (
 	"github.com/Leonid7557/task-5/pkg/handlers"
 )
 
-const (
-	bufferSize    = 10
-	sleepDuration = 200 * time.Millisecond
-)
-
 func main() {
 	if err := run(); err != nil {
-		log.Fatal(err)
+		log.Fatalf("Error: %v", err)
 	}
+
+	log.Println("Conveyer completed successfully")
 }
 
 func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	conv := conveyer.New(bufferSize)
+	pipeline := conveyer.New(10)
 
-	conv.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
-	conv.RegisterSeparator(handlers.SeparatorFunc, "decorated", []string{"out1", "out2"})
-	conv.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"out1", "out2"}, "final")
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
+	pipeline.RegisterSeparator(handlers.SeparatorFunc, "decorated", []string{"branch1", "branch2"})
+	pipeline.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"branch1", "branch2"}, "output")
 
-	done := make(chan error, 1)
-	go func() { done <- conv.Run(ctx) }()
+	resultCh := make(chan error, 1)
+	go func() {
+		resultCh <- pipeline.Run(ctx)
+	}()
 
 	messages := []string{
-		"Hello world!",
-		"Privet vsem",
+		"Hello",
+		"World",
 		"no multiplexer test",
-		"Konec",
+		"Final message",
 	}
 
 	for _, msg := range messages {
-		if err := conv.Send("input", msg); err != nil {
+		if err := pipeline.Send("input", msg); err != nil {
 			cancel()
-
-			return fmt.Errorf("send: %w", err)
+			return fmt.Errorf("failed to send message: %w", err)
 		}
 	}
 
-	time.Sleep(sleepDuration)
-
+	time.Sleep(500 * time.Millisecond)
 	cancel()
 
 	for {
-		result, err := conv.Recv("final")
+		value, err := pipeline.Recv("output")
 		if err != nil {
-			return fmt.Errorf("recv: %w", err)
+			return fmt.Errorf("failed to receive: %w", err)
 		}
 
-		if result == "undefined" {
+		if value == "undefined" {
 			break
 		}
 
-		log.Println(result)
+		log.Printf("Received: %s", value)
 	}
 
-	if err := <-done; err != nil {
-		return fmt.Errorf("conveyer: %w", err)
+	if err := <-resultCh; err != nil {
+		return fmt.Errorf("pipeline error: %w", err)
 	}
 
 	return nil
