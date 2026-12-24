@@ -10,6 +10,11 @@ import (
 	"github.com/Leonid7557/task-5/pkg/handlers"
 )
 
+const (
+	bufferSize    = 10
+	sleepDuration = 500 * time.Millisecond
+)
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatalf("Error: %v", err)
@@ -22,15 +27,15 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	pipeline := conveyer.New(10)
+	pipeline := conveyer.New(bufferSize)
 
 	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "decorated")
 	pipeline.RegisterSeparator(handlers.SeparatorFunc, "decorated", []string{"branch1", "branch2"})
 	pipeline.RegisterMultiplexer(handlers.MultiplexerFunc, []string{"branch1", "branch2"}, "output")
 
-	resultCh := make(chan error, 1)
+	resultChannel := make(chan error, 1)
 	go func() {
-		resultCh <- pipeline.Run(ctx)
+		resultChannel <- pipeline.Run(ctx)
 	}()
 
 	messages := []string{
@@ -43,11 +48,12 @@ func run() error {
 	for _, msg := range messages {
 		if err := pipeline.Send("input", msg); err != nil {
 			cancel()
+
 			return fmt.Errorf("failed to send message: %w", err)
 		}
 	}
 
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(sleepDuration)
 	cancel()
 
 	for {
@@ -63,7 +69,7 @@ func run() error {
 		log.Printf("Received: %s", value)
 	}
 
-	if err := <-resultCh; err != nil {
+	if err := <-resultChannel; err != nil {
 		return fmt.Errorf("pipeline error: %w", err)
 	}
 
