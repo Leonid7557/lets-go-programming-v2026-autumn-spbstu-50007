@@ -7,98 +7,98 @@ import (
 	"sync"
 )
 
-const decoratorPrefix = "decorated: "
+const prefix = "decorated: "
 
-var errCannotDecorate = errors.New("string can't be decorated")
+var errDecoratorFailed = errors.New("string can't be decorated")
 
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
-	for ctx.Err() == nil {
+	for {
 		select {
 		case <-ctx.Done():
 			return nil
-		case value, open := <-input:
-			if !open {
+		case value, ok := <-input:
+			if !ok {
 				return nil
 			}
 
 			if strings.Contains(value, "no decorator") {
-				return errCannotDecorate
+				return errDecoratorFailed
 			}
 
-			if !strings.HasPrefix(value, decoratorPrefix) {
-				value = decoratorPrefix + value
+			if !strings.HasPrefix(value, prefix) {
+				value = prefix + value
 			}
 
-			forward(ctx, output, value)
+			select {
+			case <-ctx.Done():
+				return nil
+			case output <- value:
+			}
 		}
 	}
-
-	return nil
 }
 
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
-	index := 0
+	if len(outputs) == 0 {
+		return nil
+	}
 
-	for ctx.Err() == nil {
+	idx := 0
+
+	for {
 		select {
 		case <-ctx.Done():
 			return nil
-		case value, open := <-input:
-			if !open {
+		case value, ok := <-input:
+			if !ok {
 				return nil
 			}
 
-			if len(outputs) > 0 {
-				forward(ctx, outputs[index], value)
-				index = (index + 1) % len(outputs)
+			select {
+			case <-ctx.Done():
+				return nil
+			case outputs[idx] <- value:
+				idx = (idx + 1) % len(outputs)
 			}
 		}
 	}
-
-	return nil
 }
 
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
-	var workers sync.WaitGroup
+	var wg sync.WaitGroup
 
-	for _, input := range inputs {
-		if input == nil {
+	for _, ch := range inputs {
+		if ch == nil {
 			continue
 		}
 
-		workers.Add(1)
+		wg.Add(1)
+		go func(input <-chan string) {
+			defer wg.Done()
 
-		go func() {
-			defer workers.Done()
-			mergeInput(ctx, input, output)
-		}()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case value, ok := <-input:
+					if !ok {
+						return
+					}
+
+					if strings.Contains(value, "no multiplexer") {
+						continue
+					}
+
+					select {
+					case <-ctx.Done():
+						return
+					case output <- value:
+					}
+				}
+			}
+		}(ch)
 	}
 
-	workers.Wait()
-
+	wg.Wait()
 	return nil
-}
-
-func mergeInput(ctx context.Context, input <-chan string, output chan<- string) {
-	for ctx.Err() == nil {
-		select {
-		case <-ctx.Done():
-			return
-		case value, open := <-input:
-			if !open {
-				return
-			}
-
-			if !strings.Contains(value, "no multiplexer") {
-				forward(ctx, output, value)
-			}
-		}
-	}
-}
-
-func forward(ctx context.Context, output chan<- string, value string) {
-	select {
-	case <-ctx.Done():
-	case output <- value:
-	}
 }
